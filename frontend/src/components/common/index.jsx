@@ -8,7 +8,7 @@ export function Brand({ light = false, onClick }) {
 
 export function PageHeading({ eyebrow, title, description, actions, centered = false }) {
   const shouldCenter = centered || title === 'Tìm sân & lịch trống';
-  const enhanced = shouldCenter || title === 'Lịch sử đặt sân' || title === 'Tạo đơn đặt sân';
+  const enhanced = shouldCenter || title === 'Lịch sử đặt sân' || title === 'Thanh toán' || title === 'Tạo đơn đặt sân';
   return <div className={`page-heading ${shouldCenter ? 'page-heading-centered' : ''} ${enhanced && !shouldCenter ? 'page-heading-enhanced' : ''}`}><div className="page-heading-copy"><div className="eyebrow">{eyebrow}</div><h1 className="page-title">{title}</h1>{description && <p className="page-description">{description}</p>}</div>{actions && !shouldCenter && <div className="heading-actions">{actions}</div>}</div>;
 }
 

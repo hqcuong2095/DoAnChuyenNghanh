@@ -1,3 +1,9 @@
+export const fail = (message, status = 400) => {
+  throw Object.assign(new Error(message), { status });
+};
+
+export const text = value => String(value || '').trim();
+
 export function sendJson(response, status, body) {
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',

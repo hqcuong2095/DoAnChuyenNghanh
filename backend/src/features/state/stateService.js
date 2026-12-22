@@ -1,7 +1,7 @@
 import { getDatabase, transaction } from '../../database/connection.js';
 import { readAccounts, writeAccounts } from '../auth/accountRepository.js';
-import { readCourts, readDeletedCourtIds, writeCourts } from '../fields/courtRepository.js';
-import { readBookings, readTransactions, writeBookings } from '../booking/bookingRepository.js';
+import { readCourts, readDeletedCourtIds, writeCourts } from '../courts/courtRepository.js';
+import { readBookings, readTransactions, writeBookings } from '../bookings/bookingRepository.js';
 
 export async function readState(db = getDatabase()) {
   const [initialized] = await db.query("SELECT value FROM metadata WHERE `key` = 'initialized'");
@@ -60,6 +60,8 @@ export async function saveState(input) {
 
 export async function mutateState(work) {
   return transaction(async db => {
+    // Serialize snapshot writes to avoid overwriting concurrent changes.
+    await db.query("SELECT value FROM metadata WHERE `key` = 'initialized' FOR UPDATE");
     const state = await readState(db);
     if (!state) throw Object.assign(new Error('Chưa có dữ liệu.'), { status: 503 });
     const result = await work(state);

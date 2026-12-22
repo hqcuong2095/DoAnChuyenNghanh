@@ -1,70 +1,112 @@
 import React from 'react';
-import { CourtCard } from '../features/fields/CourtSearch';
+import CourtIcon from '../components/common/CourtIcon';
+import { CourtCard, CourtTimeOptions, filterCourts } from '../features/courts/CourtSearch';
+import { todayString } from '../store/data';
 
-export function HomePage({ courts, bookings, date, onSearch, onAuth, onViewBookings, onViewCourt }) {
+function HomeSearchField({ label, icon, children }) {
+  return <label className="home-search-field">
+    <CourtIcon name={icon} />
+    <span className="home-search-field-copy"><span>{label}</span>{children}</span>
+  </label>;
+}
+
+export function HomePage({
+  courts = [],
+  bookings = [],
+  date,
+  search,
+  onSearchChange,
+  onSearch,
+  publicMode = false,
+  onViewCourt
+}) {
   const [courtsExpanded, setCourtsExpanded] = React.useState(false);
+  const [sortOrder, setSortOrder] = React.useState('recommended');
   const previewLimit = 6;
-  const visibleCourts = courtsExpanded ? courts : courts.slice(0, previewLimit);
+  const searchValues = search || { type: 'all', slotTime: '', date: date || todayString() };
+  const searchDate = searchValues.date || todayString();
+  const types = [...new Set(courts.map(court => court.type).filter(Boolean))];
+  const activeType = searchValues.type || 'all';
+  const filteredCourts = filterCourts(courts, bookings, { ...searchValues, type: activeType, date: searchDate });
+  if (sortOrder !== 'recommended') {
+    const direction = sortOrder === 'price-high' ? -1 : 1;
+    const priceByCourt = new Map(filteredCourts.map(court => [court.id, Math.min(...court.slots.map(slot => slot.price))]));
+    filteredCourts.sort((a, b) => {
+      const priceA = priceByCourt.get(a.id);
+      const priceB = priceByCourt.get(b.id);
+      if (priceA === priceB) return 0;
+      if (!Number.isFinite(priceA)) return 1;
+      if (!Number.isFinite(priceB)) return -1;
+      return direction * (priceA - priceB);
+    });
+  }
+  const visibleCourts = courtsExpanded ? filteredCourts : filteredCourts.slice(0, previewLimit);
+
+  const updateSearch = changes => onSearchChange?.(changes);
+  const submitSearch = event => {
+    event.preventDefault();
+    onSearch?.();
+  };
 
   return (
-    <>
-      <section className="public-hero">
-        <div className="public-hero-copy">
-          <span className="eyebrow">Website đặt sân thể thao</span>
-          <h1>Tìm sân rõ ràng, đặt lịch đúng giờ.</h1>
-          <p>{onViewBookings
-            ? 'Tìm sân, xem giá và chọn khung giờ còn trống. Bạn có thể theo dõi các đơn của mình trong lịch sử đặt sân.'
-            : 'Tra cứu sân, xem khung giờ còn trống và giá thuê trước khi đăng nhập. Khi muốn tạo đơn, bạn chỉ cần đăng nhập tài khoản khách hàng.'}</p>
-          <div className="public-hero-actions">
-            <button type="button" className="btn btn-primary" onClick={onSearch}>Tìm sân & xem lịch trống</button>
-            <button type="button" className="btn btn-light" onClick={onViewBookings || onAuth}>
-              {onViewBookings ? 'Lịch sử đặt sân' : 'Đăng nhập để đặt sân'}
-            </button>
-          </div>
-          <div className="search-hints"><span>Không đặt trùng lịch</span><span>Thanh toán 100%</span><span>Hủy trước 2 giờ</span></div>
+    <div className={`home-page ${publicMode ? 'home-page-public' : 'home-page-auth'}`}>
+      <section className="home-hero">
+        <div className="home-hero-copy">
+          <span className="home-hero-kicker">NƠI MỌI TRẬN ĐẤU BẮT ĐẦU</span>
+          <h1>Tìm sân dễ dàng.<br /><span>Ra sân hết mình.</span></h1>
+          <p>Sân tốt, giờ đẹp, đồng đội sẵn sàng.</p>
         </div>
       </section>
-      <section className="public-section">
-        <div className="public-section-heading">
+
+      <form className="home-search-card" onSubmit={submitSearch}>
+        <HomeSearchField label="Loại sân" icon="football">
+          <select value={activeType} onChange={event => updateSearch({ type: event.target.value })}>
+            <option value="all">Tất cả loại sân</option>
+            {types.map(type => <option key={type} value={type}>{type}</option>)}
+          </select>
+        </HomeSearchField>
+        <HomeSearchField label="Ngày ra sân" icon="calendar">
+          <input type="date" min={todayString()} value={searchDate} onChange={event => updateSearch({ date: event.target.value })} />
+        </HomeSearchField>
+        <HomeSearchField label="Giờ bắt đầu" icon="clock">
+          <select value={searchValues.slotTime} onChange={event => updateSearch({ slotTime: event.target.value })}>
+            <CourtTimeOptions courts={courts} />
+          </select>
+        </HomeSearchField>
+        <button type="submit" className="btn btn-primary home-search-submit"><CourtIcon name="search" />Tìm sân</button>
+      </form>
+
+      <section className="home-content">
+        <div className="home-section-heading">
           <div>
-            <span className="eyebrow">Xem nhanh danh mục</span>
-            <h2>Sân và khung giờ đang có</h2>
-            <p>Khung giờ đã đặt được hiển thị rõ ràng; sân bảo trì không nhận đơn mới.</p>
+            <div className="home-section-title"><h2>Sân nổi bật gần bạn</h2><span className="home-court-count">{filteredCourts.length} sân</span></div>
+            <p>Chọn một điểm hẹn. Bắt đầu một trận đấu đáng nhớ.</p>
           </div>
-          {courts.length > previewLimit && (
-            <button type="button" className="link-button public-catalog-link"
-              aria-expanded={courtsExpanded} aria-controls="home-court-grid"
-              onClick={() => setCourtsExpanded(expanded => !expanded)}>
-              {courtsExpanded ? 'Thu gọn' : 'Mở rộng'} <span aria-hidden="true">{courtsExpanded ? '↑' : '↓'}</span>
-            </button>
-          )}
-        </div>
-        <div className="court-grid" id="home-court-grid">
-          {visibleCourts.map(court => <CourtCard key={court.id} court={court} date={date} bookings={bookings} onView={onViewCourt} />)}
-        </div>
-      </section>
-      <section className="public-footer" aria-label="Thông tin và liên kết SanVIP">
-        <div className="public-footer-inner">
-          <div className="public-footer-grid">
-            <div className="public-footer-about">
-              <div className="public-footer-brand"><span className="public-footer-brand-mark">VIP</span><strong>SanVIP</strong></div>
-              <p>Nền tảng công nghệ quản lý và đặt sân thể thao trực tuyến, giúp bạn chủ động hóa lịch đặt sân, kiểm soát đơn và tìm sân phù hợp nhanh hơn.</p>
-              <div className="public-footer-contacts">
-                <a className="public-contact-item" href="tel:0812288111"><span className="public-contact-icon" aria-hidden="true">☎</span><span><strong>081 22 88 111</strong><small>Hỗ trợ 7:00 – 22:30 mỗi ngày</small></span></a>
-                <a className="public-contact-item" href="mailto:support@datsan247.vn"><span className="public-contact-icon" aria-hidden="true">✉</span><strong>support@datsan247.vn</strong></a>
-                <div className="public-contact-item"><span className="public-contact-icon" aria-hidden="true">⌖</span><span>Tầng 8, Tòa nhà Thể Thao, 123 Lê Văn Lương, Hà Nội</span></div>
-              </div>
-            </div>
-            <nav className="public-footer-column" aria-labelledby="home-footer-nav-title">
-              <h2 id="home-footer-nav-title">Dành cho người chơi</h2>
-              <button type="button" onClick={onSearch}>Tìm sân & lịch trống</button>
-              <button type="button" onClick={onSearch}>Đặt sân</button>
-              <button type="button" onClick={onViewBookings || onAuth}>Lịch sử đặt sân</button>
-            </nav>
+          <div className="home-results-actions">
+            {filteredCourts.length > previewLimit && (
+              <button type="button" className="link-button home-expand-link" aria-expanded={courtsExpanded} aria-controls="home-court-grid" onClick={() => setCourtsExpanded(expanded => !expanded)}>
+                {courtsExpanded ? 'Thu gọn' : 'Xem tất cả'} <span aria-hidden="true">{courtsExpanded ? '↑' : '→'}</span>
+              </button>
+            )}
+            <label className="home-results-sort">
+              <span>Sắp xếp:</span>
+              <select value={sortOrder} onChange={event => setSortOrder(event.target.value)}>
+                <option value="recommended">Đề xuất cho bạn</option>
+                <option value="price-low">Giá thấp đến cao</option>
+                <option value="price-high">Giá cao đến thấp</option>
+              </select>
+            </label>
           </div>
-          <div className="public-footer-bottom"><span>© {new Date().getFullYear()} SanVIP. Bảo lưu mọi quyền.</span></div>
         </div>
+
+        {visibleCourts.length ? (
+          <div className="court-grid home-court-grid" id="home-court-grid">
+            {visibleCourts.map(court => <CourtCard key={court.id} court={court} date={searchDate} bookings={bookings} onView={onViewCourt} variant="home" publicMode={publicMode} />)}
+          </div>
+        ) : (
+          <div className="home-empty-state">Chưa có sân phù hợp với bộ lọc hiện tại.</div>
+        )}
       </section>
-    </>
+    </div>
   );
 }

@@ -15,21 +15,25 @@ export const navByRole = {
     { section: 'Đặt sân' },
     { id: 'dashboard', icon: '⌂', label: 'Trang chủ' },
     { id: 'search', icon: '⌕', label: 'Tìm sân & lịch trống' },
-    { id: 'booking', icon: '+', label: 'Đặt sân' },
+    { id: 'booking', icon: '+', label: 'Tạo đơn đặt sân' },
     { id: 'bookings', icon: '▤', label: 'Lịch sử đặt sân' },
     { section: 'Tài khoản' }
   ],
   admin: [
-    { section: 'Quản trị cơ sở' },
-    { id: 'dashboard', icon: '⌂', label: 'Trang chủ' },
-    { id: 'search', icon: '⌕', label: 'Tìm sân & lịch trống' },
-    { id: 'admin-orders', icon: '▤', label: 'Quản lý đơn đặt sân' },
-    { id: 'admin-courts', icon: '◈', label: 'Sân, khung giờ & giá' },
-    { id: 'admin-accounts', icon: '◉', label: 'Tài khoản & phân quyền' },
-    { id: 'admin-reports', icon: '◒', label: 'Thống kê & báo cáo' },
-    { section: 'Tài khoản' }
+    { section: 'Vận hành' },
+    { id: 'dashboard', icon: 'grid', label: 'Tổng quan' },
+    { id: 'admin-orders', icon: 'calendar', label: 'Đơn đặt sân' },
+    { id: 'admin-courts', icon: 'football', label: 'Quản lý sân' },
+    { id: 'search', icon: 'search', label: 'Tra cứu lịch trống' },
+    { section: 'Quản lý' },
+    { id: 'admin-accounts', icon: 'user', label: 'Tài khoản & phân quyền' },
+    { id: 'admin-reports', icon: 'chart', label: 'Thống kê & báo cáo' }
   ]
 };
+
+export function createBookingDraft(date = todayString()) {
+  return { date, slotId: null, paymentReady: false, contact: null };
+}
 
 export function createInitialState() {
   const today = todayString();
@@ -41,17 +45,18 @@ export function createInitialState() {
     transactions: [],
     serverRevision: 0,
     authenticated: false,
+    sessionReady: false,
     sessionAccountId: null,
     page: 'dashboard',
     showAuth: false,
     authMode: 'login',
-    search: { name: '', type: 'all', area: 'all', date: today },
-    selectedCourtId: 'court-1',
-    bookingDraft: { date: today, slotId: 'slot-1', paymentReady: false, contact: null },
+    search: { type: 'all', slotTime: '', date: today },
+    selectedCourtId: null,
+    bookingDraft: createBookingDraft(today),
     selectedBookingId: null,
     customerBookingFilter: 'all',
     orderFilter: 'all',
-    report: { courtId: 'all', month: today.slice(0, 7), from: '', to: '' }
+    report: { courtId: 'all', month: today.slice(0, 7) }
   };
 }
 

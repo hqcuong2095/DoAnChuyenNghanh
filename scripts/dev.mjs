@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -17,7 +18,7 @@ const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, millise
 
 function portOpen(port) {
   return new Promise(resolve => {
-    const socket = net.createConnection({ host: '127.0.0.1', port });
+    const socket = net.createConnection({ host: 'localhost', port });
     const finish = open => { socket.destroy(); resolve(open); };
     socket.once('connect', () => finish(true));
     socket.once('error', () => finish(false));
@@ -69,13 +70,13 @@ function openFrontend() {
   browser.unref();
 }
 
-function start(name, cwd, script = 'dev') {
+function start(name, cwd, script = 'dev', stdin = 'inherit') {
   const commandArgs = process.platform === 'win32' ? ['/d', '/s', '/c', `${npmCommand} run ${script}`] : ['run', script];
   const child = spawn(command, commandArgs, {
     cwd: path.join(root, cwd),
     env: process.env,
     windowsHide: true,
-    stdio: ['inherit', 'pipe', 'pipe']
+    stdio: [stdin, 'pipe', 'pipe']
   });
 
   child.stdout.on('data', data => process.stdout.write(`[${name}] ${data}`));
@@ -94,11 +95,46 @@ function start(name, cwd, script = 'dev') {
   return child;
 }
 
+function readChatbotKey() {
+  if (process.env.OPENAI_API_KEY !== undefined) return process.env.OPENAI_API_KEY.trim();
+  try {
+    const env = parseEnv(fs.readFileSync(path.join(root, 'backend', '.env'), 'utf8'));
+    return env.OPENAI_API_KEY?.trim();
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn(`[chatbot] Không đọc được backend/.env (${error.code || error.name}).`);
+    return undefined;
+  }
+}
+
+function startTerminalChatbot(apiKey, useUv = true) {
+  const executable = useUv ? 'uv' : 'python';
+  const pythonArgs = ['-u', 'chatbot.py'];
+  const args = useUv
+    ? ['run', '--python', '>=3.10', '--with', 'openai', '--with', 'pydantic', '--with', 'tzdata', 'python', ...pythonArgs]
+    : pythonArgs;
+  const child = spawn(executable, args, {
+    cwd: path.join(root, 'chatbot'),
+    env: { ...process.env, OPENAI_API_KEY: apiKey, PYTHONUTF8: '1' },
+    stdio: 'inherit',
+    windowsHide: true
+  });
+  children.push(child);
+  child.once('error', error => {
+    if (shuttingDown) return;
+    if (useUv && error.code === 'ENOENT') startTerminalChatbot(apiKey, false);
+    else console.warn(`[chatbot] Không khởi động được ${executable} (${error.code || error.name}).`);
+  });
+  child.once('exit', code => {
+    if (code && !shuttingDown) console.warn(`[chatbot] Chatbot terminal đã dừng với mã ${code}. Website vẫn đang chạy.`);
+  });
+}
+
 let shuttingDown = false;
 function shutdown(code = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
   for (const child of children) {
+    if (!child.pid || child.exitCode !== null || child.signalCode !== null) continue;
     if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' });
     else child.kill('SIGTERM');
   }
@@ -109,7 +145,10 @@ process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 
 async function main() {
-  start('backend', 'backend');
+  const apiKey = readChatbotKey();
+  const terminalChatbot = Boolean(apiKey && process.stdin.isTTY);
+  const serverInput = terminalChatbot ? 'ignore' : 'inherit';
+  start('backend', 'backend', 'dev', serverInput);
 
   if (!(await waitForPort(backendPort))) {
     console.error(`[system] Backend chưa sẵn sàng tại cổng ${backendPort}; frontend chưa được khởi động.`);
@@ -118,10 +157,21 @@ async function main() {
   }
 
   console.log(`[system] Backend đã sẵn sàng tại cổng ${backendPort}.`);
-  start('frontend', 'frontend', 'dev:frontend');
+  start('frontend', 'frontend', 'dev:frontend', serverInput);
 
-  if (await waitForPort(frontendPort)) openFrontend();
-  else console.warn(`[system] Frontend chưa sẵn sàng tại ${frontendUrl}.`);
+  if (!(await waitForPort(frontendPort))) {
+    if (!shuttingDown) console.warn(`[system] Frontend chưa sẵn sàng tại ${frontendUrl}.`);
+    return;
+  }
+
+  console.log(`[system] Website đã sẵn sàng tại ${frontendUrl}.`);
+  openFrontend();
+  if (terminalChatbot) {
+    console.log('[chatbot] Đang mở trợ lý trong terminal. Gõ “thoát” để kết thúc hội thoại.');
+    startTerminalChatbot(apiKey);
+  } else if (!apiKey) {
+    console.log('[chatbot] Điền OPENAI_API_KEY trong backend/.env và chạy lại để bật OpenAI.');
+  }
 }
 
 void main();

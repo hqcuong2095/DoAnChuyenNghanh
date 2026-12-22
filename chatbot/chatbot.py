@@ -1,10 +1,10 @@
 """Standalone SanVIP sports-court booking chatbot.
 
-Run:
-    pip install -U openai pydantic
+Run (from project root):
+    pip install -U openai pydantic tzdata
     set OPENAI_API_KEY=your_api_key       # Windows CMD
     $env:OPENAI_API_KEY = "your_api_key"  # PowerShell
-    python chatbot.py
+    python chatbot/chatbot.py
 
 This keeps the notebook's slot-filling flow, adapted to the SanVIP website.
 It is still a simulation and does not create a real booking in the database.
@@ -20,13 +20,15 @@ from openai import OpenAI
 from pydantic import BaseModel
 
 
-MODEL = "gpt-4o-mini"
+MODEL = os.getenv("OPENAI_CHATBOT_MODEL", "gpt-4o-mini")
 SITE_CONTEXT = """SanVIP là nền tảng tìm và đặt sân thể thao trực tuyến.
 Các loại sân trên website gồm: bóng đá 5 người, cầu lông trong nhà,
 pickleball, tennis ngoài trời và bóng rổ trong nhà.
 Khách hàng chọn sân, ngày, khung giờ rồi đăng nhập để gửi đơn đặt sân.
-Thanh toán trên website hiện có MoMo mô phỏng, chuyển khoản mô phỏng hoặc
-thanh toán tại sân. Đơn đặt sân có thể cần quản trị viên xác nhận.
+Website có hai hình thức thanh toán: tiền mặt tại sân hoặc QR mô phỏng.
+Khi khách nói chuyển khoản, MoMo, online hoặc quét mã thì ghi là "QR mô phỏng";
+khi khách nói tiền mặt hoặc trả tại sân thì ghi là "Tiền mặt tại sân".
+Đơn đặt sân cần quản trị viên xác nhận.
 Chatbot không được tự khẳng định một khung giờ còn trống nếu chưa kết nối
 trực tiếp với dữ liệu thời gian thực của website."""
 QUESTIONS = {
@@ -35,7 +37,7 @@ QUESTIONS = {
     "date": "Bạn muốn đặt sân vào ngày nào?",
     "time": "Bạn muốn đặt khung giờ nào?",
     "duration": "Bạn muốn thuê sân trong bao lâu?",
-    "payment_method": "Bạn muốn thanh toán bằng MoMo, chuyển khoản hay tại sân?",
+    "payment_method": "Bạn muốn thanh toán tiền mặt tại sân hay QR mô phỏng?",
 }
 
 
@@ -121,7 +123,14 @@ def chatbot() -> dict | None:
         if not message:
             continue
 
-        updates = extract_info(client, message, booking, question)
+        try:
+            updates = extract_info(client, message, booking, question)
+        except Exception as error:  # Lỗi mạng, sai khóa API hoặc phản hồi không hợp lệ.
+            print(f"Bot: Xin lỗi, mình chưa đọc được câu trả lời ({type(error).__name__}). Bạn thử nhắn lại nhé.")
+            if type(error).__name__ in {"AuthenticationError", "PermissionDeniedError"}:
+                print("Bot: OPENAI_API_KEY không hợp lệ. Hãy kiểm tra lại backend/.env.")
+                return None
+            continue
         booking.update(updates)
 
         question = ask_missing(booking)

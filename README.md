@@ -1,81 +1,58 @@
 # SanVIP
 
-Website đặt sân thể thao với frontend React/Vite, backend Node.js/MySQL và chatbot OpenAI.
+Website tìm sân thể thao, xem lịch trống và đặt sân (React + Vite, Node.js, MySQL, OpenAI).
 
 ## Yêu cầu
 
-- Node.js 22.13 trở lên
-- MySQL đang chạy, có thể dùng WampServer
-- OpenAI API key nếu muốn chatbot dùng AI theo flow trong `chatbot.py`
+- Node.js `>= 22.13`
+- MySQL (hoặc WampServer trên Windows)
+- `OPENAI_API_KEY` (tùy chọn, dùng cho tính năng AI của trợ lý)
 
-## Cài đặt lần đầu
+## Các bước chạy web
 
-Mở PowerShell tại thư mục gốc project:
+1. **Bật MySQL & nhập dữ liệu mẫu**  
+   Mở **WampServer** (hoặc MySQL), vào **phpMyAdmin** và nhập [database/sanvip.sql](database/sanvip.sql) để tạo database `SanVIP`, 17 sân mẫu và tài khoản admin (`admin` / `admin`).
 
-```powershell
-cd D:\DoAnChuyenNghanh\Web
-npm install
-```
+2. **Cài thư viện**  
+   ```powershell
+   npm install
+   ```
 
-## Cấu hình MySQL
+3. **Cấu hình `backend/.env`**  
+   Tạo từ mẫu (nếu chưa có) rồi kiểm tra thông số MySQL và điền `OPENAI_API_KEY`:
+   ```powershell
+   if (-not (Test-Path 'backend/.env')) { Copy-Item 'backend/.env.example' 'backend/.env' }
+   ```
+   ```dotenv
+   MYSQL_HOST=127.0.0.1
+   MYSQL_PORT=3306
+   MYSQL_USER=root
+   MYSQL_PASSWORD=
+   MYSQL_DATABASE=SanVIP
+   PORT=4000
+   OPENAI_API_KEY=your_api_key
+   ```
 
-Nếu MySQL dùng cấu hình mặc định, chạy:
+4. **Khởi chạy**  
+   ```powershell
+   npm run dev
+   ```
+   *(Trong PowerShell, nếu bị chặn script thì dùng `npm.cmd install` và `npm.cmd run dev`.)*
+   - Web: [http://localhost:5173](http://localhost:5173)
+   - API kiểm tra: [http://localhost:4000/api/health](http://localhost:4000/api/health)
+   - Dừng web: `Ctrl+C`
 
-```powershell
-$env:MYSQL_HOST = "127.0.0.1"
-$env:MYSQL_PORT = "3306"
-$env:MYSQL_USER = "root"
-$env:MYSQL_PASSWORD = ""
-$env:MYSQL_DATABASE = "SanVIP"
-```
+## Chatbot & kiểm tra
 
-Nếu chưa có dữ liệu, mở `http://localhost/phpmyadmin` và import file [sanvip.sql](sanvip.sql).
+- **Trên web:** Mở nút **Trợ lý** (góc phải dưới) để hỏi giá, lịch trống hoặc hướng dẫn đặt sân.
+- **Trên terminal (tùy chọn):** Khi có `OPENAI_API_KEY`, `npm run dev` tự mở [chatbot/chatbot.py](chatbot/chatbot.py) (gõ `thoát` để đóng); hoặc chạy riêng bằng:
+  ```powershell
+  uv run --python ">=3.10" --with openai --with pydantic --with tzdata python -u chatbot/chatbot.py
+  ```
+- **Kiểm tra build & test:**
+  ```powershell
+  npm run build
+  npm test
+  ```
 
-Trước khi chạy `npm run dev`, hãy tự mở WampServer và bật MySQL. Script dev sẽ khởi chạy backend và frontend song song, sau đó tự mở frontend bằng Google Chrome.
-
-## Cấu hình OpenAI cho chatbot
-
-Tạo API key tại [OpenAI API Keys](https://platform.openai.com/api-keys), sau đó đặt key trong PowerShell. Không đặt key trong frontend và không commit key vào Git.
-
-```powershell
-$env:OPENAI_API_KEY = "your_api_key"
-```
-
-## Chạy project
-
-Từ thư mục gốc project, sau khi đã bật MySQL trong WampServer, chạy hai lệnh sau. `npm install` sẽ cài dependency cho cả backend và frontend; `npm run dev` sẽ khởi động backend trước, chờ backend sẵn sàng, rồi mới chạy frontend và mở Google Chrome:
-
-```powershell
-cd D:\DoAnChuyenNghanh\Web
-npm install
-npm run dev
-```
-
-Sau khi chạy:
-
-- Frontend: `http://localhost:5173`
-- Backend: `http://localhost:4000`
-- Chatbot: nút **Trợ lý** ở góc phải website
-
-Nhấn `Ctrl+C` để dừng cả frontend và backend.
-
-Nếu cổng `4000` hoặc `5173` đang được sử dụng, hãy dừng các server cũ trước rồi chạy lại.
-
-## Kiểm tra project
-
-```powershell
-npm run build
-npm test
-```
-
-## Chạy chatbot Python độc lập
-
-File [chatbot.py](chatbot.py) là bản standalone theo notebook, dùng slot-filling cho thông tin đặt sân:
-
-```powershell
-pip install -U openai pydantic
-$env:OPENAI_API_KEY = "your_api_key"
-python chatbot.py
-```
-
-Chatbot trên website gọi backend qua `POST /api/chat`. Nếu chưa đặt `OPENAI_API_KEY`, website sẽ dùng bản hỗ trợ cơ bản thay thế.
+Xem thêm [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md) và [chatbot/README.md](chatbot/README.md).

@@ -23,15 +23,15 @@ export async function login(request, response) {
 export async function register(request, response) {
   const body = await readJson(request);
   const name = String(body.name || '').trim();
-  const username = String(body.username || '').trim();
   const email = String(body.email || '').trim().toLowerCase() || null;
+  const username = String(body.username || '').trim() || email;
   const phone = String(body.phone || '').trim();
   const password = String(body.password || '');
-  if (!name || !username || !phone || password.length < 6 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
-    invalid('Vui lòng nhập họ tên, tên đăng nhập, số điện thoại hợp lệ và mật khẩu tối thiểu 6 ký tự. Email nếu nhập cần đúng định dạng.');
+  if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8)
+    invalid('Vui lòng nhập họ tên, email hợp lệ và mật khẩu tối thiểu 8 ký tự.');
   const account = { id: `KH-${randomUUID()}`, name, username, email, phone, role: 'customer', status: 'HOAT_DONG', passwordHash: hashPassword(password) };
   await transaction(async db => {
-    const [initialized] = await db.query("SELECT value FROM metadata WHERE `key` = 'initialized'");
+    const [initialized] = await db.query("SELECT value FROM metadata WHERE `key` = 'initialized' FOR UPDATE");
     if (!initialized.length) throw Object.assign(new Error('Dữ liệu hệ thống chưa được khởi tạo.'), { status: 503 });
     await db.query(
       'INSERT INTO accounts (id, username, email, role, status, data) VALUES (?, ?, ?, ?, ?, ?)',

@@ -4,16 +4,17 @@
 frontend/
 ├── public/                  # Ảnh tĩnh
 ├── src/
-│   ├── assets/              # Ảnh sân và QR minh họa
+│   ├── assets/              # Ảnh sân thể thao
 │   ├── components/
-│   │   ├── common/          # Modal, thẻ trạng thái, form dùng chung
-│   │   └── layout/          # Thanh điều hướng, footer, thông báo
+│   │   ├── common/          # Modal, thẻ trạng thái, icon, form dùng chung
+│   │   └── layout/          # AppLayout (PublicShell, AppShell, footer)
 │   ├── features/
-│   │   ├── auth/            # Đăng nhập, đăng ký
-│   │   ├── fields/          # Tìm sân và chi tiết sân
-│   │   ├── booking/         # Đặt sân, thanh toán, QR
-│   │   ├── profile/         # Thông tin cá nhân
-│   │   └── admin/           # Quản lý sân, tài khoản, báo cáo
+│   │   ├── admin/           # Quản lý sân, tài khoản, báo cáo
+│   │   ├── auth/            # Đăng nhập, đăng ký (AuthModal)
+│   │   ├── bookings/        # Đặt sân, danh sách đơn, QR mô phỏng
+│   │   ├── chatbot/         # Trợ lý tìm và đặt sân
+│   │   ├── courts/          # Tìm sân, chi tiết sân và ảnh sân
+│   │   └── profile/         # Thông tin cá nhân
 │   ├── hooks/               # Hook dùng chung
 │   ├── pages/               # Trang chủ và dashboard
 │   ├── routes/              # Điều hướng ?page= và ProtectedRoute
@@ -21,12 +22,13 @@ frontend/
 │   ├── store/               # State giao diện và bộ lọc trong trình duyệt
 │   ├── utils/               # Định dạng và kiểm tra nghiệp vụ
 │   ├── App.jsx
-│   └── main.jsx
+│   ├── main.jsx
+│   └── styles.css
 ├── .env                     # VITE_API_URL=/api
 └── package.json
 ```
 
-Xem [Cách khởi chạy](../README.md#cách-khởi-chạy) để chạy backend và frontend bằng hai terminal. Trong thư mục `frontend`, chạy `npm install` ở lần đầu, rồi `npm run dev`; mở địa chỉ Vite hiển thị (thường là `http://localhost:5173`). Chạy `npm run build` để kiểm tra bản đóng gói.
+Xem [Cách khởi chạy](../README.md#cách-khởi-chạy) để mở cả frontend và backend bằng một lệnh. Nếu backend đã chạy ở cổng `4000`, dùng `npm run dev:frontend` trong thư mục `frontend` để chỉ mở Vite. Vite chuyển các yêu cầu `/api` đến backend. Chạy `npm run build` để kiểm tra bản đóng gói.
 
 Ứng dụng hiện dùng điều hướng bằng tham số `?page=` trong `routes/`; chưa dùng React Router. Đăng nhập và các thao tác tài khoản/đặt sân dùng backend Node.js qua `services/api.js`. Cookie phiên do backend cấp; dữ liệu nghiệp vụ chỉ được lưu ở MySQL thông qua backend. Backend phải chạy để đăng nhập hoặc lưu thay đổi. Thanh toán trực tuyến vẫn là mô phỏng.
 

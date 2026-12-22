@@ -13,5 +13,5 @@ export function DemoQr({ value }) {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return fixed ?? (seed & 1) === 1;
   });
-  return <div className="demo-qr" role="img" aria-label={`Mã QR mô phỏng cho đơn ${value}`} style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }}>{cells.map((filled, index) => <i key={index} className={filled ? 'filled' : ''} />)}</div>;
+  return <div className="demo-qr" role="img" aria-label="Mã QR mô phỏng" style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }}>{cells.map((filled, index) => <i key={index} className={filled ? 'filled' : ''} />)}</div>;
 }

@@ -1,20 +1,59 @@
 import React from 'react';
-import { MetricCard, PageHeading } from '../components/common';
-import { money, validForReport } from '../utils';
+import { EmptyState, MetricCard, PageHeading } from '../components/common';
+import CourtIcon from '../components/common/CourtIcon';
+import AdminHeading from '../features/admin/AdminHeading';
+import { buildAdminReport, defaultReportFilters } from '../features/admin/adminReport';
+import { formatDate, money } from '../utils';
 
 export default function Dashboard({ role, account, bookings, courts, transactions, onNavigate }) {
   if (role === 'admin') {
-    const pending = bookings.filter(booking => booking.status === 'CHO_XAC_NHAN').length;
-    const revenue = bookings.filter(booking => validForReport(booking) && transactions.some(transaction => transaction.bookingId === booking.id)).reduce((sum, booking) => sum + booking.total, 0);
-    return <div>
-      <PageHeading eyebrow="Không gian quản trị" title={`Chào ${account.name}, hôm nay cần xử lý gì?`} description="Theo dõi đơn chờ, thanh toán, danh mục sân và báo cáo trong một nơi." actions={<><button className="btn btn-primary" onClick={() => onNavigate('admin-orders')}>Xử lý đơn chờ</button><button className="btn btn-outline" onClick={() => onNavigate('customer-home')}>Xem trang khách hàng</button></>} />
-      <section className="metric-grid">
-        <MetricCard icon="▤" label="Đơn chờ xác nhận" value={pending} detail="Cần phản hồi khách hàng" tone={pending ? 'warning' : ''} />
-        <MetricCard icon="₫" label="Doanh thu hợp lệ" value={money(revenue)} detail="Đơn đã thanh toán" />
-        <MetricCard icon="◈" label="Sân hoạt động" value={`${courts.filter(court => court.status === 'ACTIVE').length}/${courts.length}`} detail="Sân bảo trì không nhận đơn" />
-        <MetricCard icon="◒" label="Vai trò hệ thống" value="02" detail="Khách hàng và Quản trị viên" tone="neutral" />
+    const pending = bookings.filter(booking => booking.status === 'CHO_XAC_NHAN')
+      .sort((first, second) => (first.createdAt || '').localeCompare(second.createdAt || ''));
+    const unpaid = bookings.filter(booking => booking.paymentStatus !== 'DA_THANH_TOAN' && ['CHO_XAC_NHAN', 'DA_XAC_NHAN'].includes(booking.status));
+    const report = buildAdminReport({ bookings, transactions, courts, filters: defaultReportFilters() });
+    const shortcuts = [
+      ['admin-courts', 'football', 'Quản lý sân', 'Khung giờ, giá thuê và bảo trì'],
+      ['admin-accounts', 'user', 'Tài khoản & phân quyền', 'Quản trị viên và khách hàng'],
+      ['admin-reports', 'chart', 'Thống kê & báo cáo', 'Doanh thu và lượt đặt theo sân']
+    ];
+    const openOrders = filter => onNavigate('admin-orders', { orderFilter: filter });
+    return <div className="admin-page">
+      <AdminHeading icon="grid" title="Tổng quan quản trị"
+        description={`Chào ${account.name}. Theo dõi đơn đặt sân, thanh toán và tình trạng sân.`}
+        actions={<button className="btn btn-primary" onClick={() => openOrders('all')}>Quản lý đơn <span aria-hidden="true">→</span></button>} />
+      <section className="admin-metrics" aria-label="Chỉ số quản trị">
+        <MetricCard icon={<CourtIcon name="clock" />} label="Chờ xác nhận" value={pending.length} detail="Đơn cần xử lý" tone={pending.length ? 'warning' : ''} />
+        <MetricCard icon={<CourtIcon name="wallet" />} label="Chưa thanh toán" value={unpaid.length} detail={money(unpaid.reduce((sum, booking) => sum + Number(booking.total || 0), 0))} />
+        <MetricCard icon={<CourtIcon name="chart" />} label="Doanh thu tháng" value={money(report.revenue)} detail={report.label} />
+        <MetricCard icon={<CourtIcon name="football" />} label="Sân hoạt động" value={`${courts.filter(court => court.status === 'ACTIVE').length}/${courts.length}`} detail="Sân đang nhận đặt" />
       </section>
-      <div className="dashboard-grid"><article className="card card-pad"><div className="card-heading"><div><div className="eyebrow">Thao tác nhanh</div><h2 className="card-title">Quản trị theo báo cáo</h2></div></div><div className="quick-actions"><button className="quick-action" onClick={() => onNavigate('admin-orders')}><strong>Đơn đặt sân</strong><span>Xác nhận, từ chối, hủy, hoàn thành</span></button><button className="quick-action" onClick={() => onNavigate('admin-courts')}><strong>Danh mục sân</strong><span>Khung giờ, giá và bảo trì</span></button><button className="quick-action" onClick={() => onNavigate('admin-reports')}><strong>Báo cáo</strong><span>Doanh thu và lượt đặt hợp lệ</span></button></div></article></div>
+      <div className="admin-split">
+        <section className="admin-panel">
+          <header className="admin-toolbar">
+            <div><h2>Đơn chờ xác nhận</h2><p>{pending.length} đơn đang chờ phản hồi</p></div>
+            {pending.length > 0 && <button className="btn btn-outline btn-sm" onClick={() => openOrders('CHO_XAC_NHAN')}>Xử lý đơn chờ <span aria-hidden="true">→</span></button>}
+          </header>
+          {pending.length ? <ul className="admin-queue">{pending.slice(0, 5).map(booking => {
+            const court = courts.find(item => item.id === booking.courtId);
+            const slot = court?.slots.find(item => item.id === booking.slotId);
+            return <li key={booking.id}>
+              <span className="admin-record-icon"><CourtIcon name="calendar" /></span>
+              <div><strong>{court?.name || 'Sân đã đặt'}</strong><small>{booking.id} · {formatDate(booking.date)}{slot?.label && ` · ${slot.label}`}</small></div>
+              <strong>{money(booking.total)}</strong>
+            </li>;
+          })}</ul> : <EmptyState title="Không có đơn chờ"
+            detail="Đơn mới sẽ xuất hiện ở đây." icon={<CourtIcon name="calendar" />} />}
+        </section>
+        <section className="admin-panel">
+          <header className="admin-toolbar"><h2>Truy cập nhanh</h2></header>
+          <div className="admin-shortcuts">{shortcuts.map(([page, icon, title, description]) =>
+            <button key={page} className="admin-shortcut" onClick={() => onNavigate(page)}>
+              <span className="admin-record-icon"><CourtIcon name={icon} /></span>
+              <span><strong>{title}</strong><small>{description}</small></span><span aria-hidden="true">→</span>
+            </button>)}
+          </div>
+        </section>
+      </div>
     </div>;
   }
 
